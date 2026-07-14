@@ -1,0 +1,15 @@
+# personal diary content — never publish
+diary/
+state.json
+favourites.json
+favourites.txt
+viewer/data.js
+viewer/favs.js
+
+# build artifact (rebuilt by install.sh)
+Claude Diary.app/
+
+# local junk
+__pycache__/
+.DS_Store
+.playwright-mcp/

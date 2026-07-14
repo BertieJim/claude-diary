@@ -1,0 +1,747 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude Diary</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<style>
+  :root {
+    --bg: #FAF6EF; --panel: #F4EDE1; --card: #FFFFFF;
+    --ink: #46392E; --sub: #A5927E; --line: #EAE0CF;
+    --accent: #E08B5F; --accent-ink: #B15F37; --accent-soft: #FBE9DC;
+    --me-bub: #FFE4C6; --me-ink: #5A4530;
+    --cl-bub: #FFFFFF; --cl-line: #F0E5D3;
+    --mark: #FFE79E; --shadow: 0 2px 10px rgba(120, 90, 50, .07);
+    --code-bg: #F6F0E5;
+  }
+  :root[data-theme="dark"] {
+    --bg: #211C16; --panel: #29231B; --card: #322B22;
+    --ink: #EFE5D6; --sub: #A08D77; --line: #3B3327;
+    --accent: #E08B5F; --accent-ink: #F0A87E; --accent-soft: #463426;
+    --me-bub: #4C3927; --me-ink: #F4E4CE;
+    --cl-bub: #322B22; --cl-line: #423928;
+    --mark: #7A6524; --shadow: 0 2px 10px rgba(0, 0, 0, .25);
+    --code-bg: #2A241B;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: ui-rounded, "SF Pro Rounded", "PingFang SC", "Hiragino Maru Gothic ProN", -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app { display: flex; height: 100dvh; overflow: hidden; }
+
+  /* ---------- sidebar ---------- */
+  #side {
+    width: 330px; min-width: 330px; background: var(--panel);
+    border-right: 1px solid var(--line); display: flex; flex-direction: column;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 18px 16px 10px; }
+  .logo {
+    width: 42px; height: 42px; border-radius: 14px; background: var(--accent-soft);
+    display: grid; place-items: center; font-size: 22px; flex: none;
+  }
+  .brand h1 { font-size: 17px; letter-spacing: .2px; }
+  .brand p { font-size: 11.5px; color: var(--sub); margin-top: -2px; }
+  .brand .spacer { flex: 1; }
+  .ghost-btn {
+    border: none; background: transparent; font-size: 17px; cursor: pointer;
+    width: 34px; height: 34px; border-radius: 12px; transition: background .15s;
+  }
+  .ghost-btn:hover { background: var(--accent-soft); }
+
+  .search-wrap { padding: 4px 14px 10px; position: relative; }
+  .search-wrap .icon { position: absolute; left: 27px; top: 12px; font-size: 13px; opacity: .55; pointer-events: none; }
+  #q {
+    width: 100%; padding: 9px 30px 9px 34px; border-radius: 14px;
+    border: 1.5px solid var(--line); background: var(--card); color: var(--ink);
+    font: inherit; font-size: 13.5px; outline: none; transition: border-color .15s;
+  }
+  #q:focus { border-color: var(--accent); }
+  #qclear {
+    position: absolute; right: 22px; top: 11px; border: none; background: none;
+    color: var(--sub); cursor: pointer; font-size: 13px; display: none;
+  }
+
+  .filters { padding: 0 14px 10px; display: flex; flex-direction: column; gap: 8px; }
+  #proj {
+    width: 100%; padding: 7px 10px; border-radius: 12px; font: inherit; font-size: 12.5px;
+    border: 1.5px solid var(--line); background: var(--card); color: var(--ink); outline: none;
+  }
+  .chips { display: flex; gap: 6px; }
+  .chip {
+    flex: 1; padding: 5px 0; font: inherit; font-size: 12px; cursor: pointer;
+    border: 1.5px solid var(--line); border-radius: 999px; background: var(--card);
+    color: var(--sub); transition: all .15s;
+  }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+  #list { flex: 1; overflow-y: auto; padding: 2px 10px 10px; }
+  .month {
+    font-size: 11px; font-weight: 700; color: var(--sub); text-transform: uppercase;
+    letter-spacing: .12em; padding: 12px 8px 6px; position: sticky; top: 0;
+    background: var(--panel); z-index: 1;
+  }
+  .sess {
+    padding: 10px 12px 10px 19px; border-radius: 16px; cursor: pointer; margin-bottom: 4px;
+    border: 1.5px solid transparent; transition: background .12s; position: relative;
+  }
+  .sess::before {
+    content: ""; position: absolute; left: 7px; top: 13px; bottom: 13px; width: 4px;
+    border-radius: 99px; background: hsl(var(--fh, 24) 55% 62%);
+  }
+  :root[data-theme="dark"] .sess::before { background: hsl(var(--fh, 24) 45% 52%); }
+  .sess:hover { background: var(--accent-soft); }
+  .sess.on { background: var(--card); border-color: var(--accent); box-shadow: var(--shadow); }
+  .sess .t { font-size: 13.5px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .sess .m { font-size: 11px; color: var(--sub); margin-top: 3px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sess .m .proj { background: hsl(var(--fh, 24) 65% 91%); color: hsl(var(--fh, 24) 45% 34%); border-radius: 6px; padding: 0 6px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root[data-theme="dark"] .sess .m .proj { background: hsl(var(--fh, 24) 32% 25%); color: hsl(var(--fh, 24) 55% 76%); }
+  .sess .p { font-size: 11.5px; color: var(--sub); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* live status notice on session cards */
+  .sess .badge {
+    font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 7px;
+    letter-spacing: .02em; flex: none;
+  }
+  .badge.done { background: #DFF2D8; color: #47752F; }
+  .badge.input { background: var(--mark); color: #6E4E00; animation: pulse 1.6s ease-in-out infinite; }
+  .badge.work { background: var(--accent-soft); color: var(--accent-ink); }
+  :root[data-theme="dark"] .badge.done { background: #2F4526; color: #A9D48E; }
+  :root[data-theme="dark"] .badge.input { color: #F5DE9E; }
+  @keyframes pulse { 50% { opacity: .5; } }
+
+  #stats {
+    padding: 10px 16px; border-top: 1px solid var(--line);
+    font-size: 11.5px; color: var(--sub); text-align: center;
+  }
+
+  /* ---------- chat pane ---------- */
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #chatHead {
+    padding: 14px 24px 12px; border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(8px); display: none;
+  }
+  #chatHead.show { display: block; }
+  #chatHead .row { display: flex; align-items: center; gap: 10px; }
+  #backBtn { display: none; }
+  #chatTitle { font-size: 16.5px; font-weight: 700; line-height: 1.35; }
+  #chatMeta { font-size: 11.5px; color: var(--sub); margin-top: 3px; }
+  #matchPill {
+    display: none; font-size: 11.5px; background: var(--mark);
+    color: var(--ink); border-radius: 999px; padding: 3px 10px; cursor: pointer;
+    border: none; font-family: inherit; flex: none;
+  }
+  #resumePill {
+    display: none; margin-left: auto; font-size: 11.5px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    background: var(--code-bg); color: var(--sub); border: 1.5px solid var(--line);
+    border-radius: 999px; padding: 3px 10px; cursor: pointer; flex: none; transition: all .15s;
+  }
+  #resumePill:hover { border-color: var(--accent); color: var(--accent-ink); }
+
+  #msgs { flex: 1; overflow-y: auto; padding: 22px 24px 40px; scroll-behavior: smooth; }
+  .day {
+    text-align: center; margin: 18px 0 14px;
+  }
+  .day span {
+    font-size: 11px; color: var(--sub); background: var(--panel);
+    border-radius: 999px; padding: 3px 12px;
+  }
+  .msg { display: flex; gap: 10px; margin-bottom: 16px; max-width: 860px; }
+  .msg .ava {
+    width: 32px; height: 32px; border-radius: 50%; flex: none; font-size: 15px;
+    display: grid; place-items: center; margin-top: 2px;
+  }
+  .msg.c .ava { background: var(--accent-soft); }
+  .msg.m .ava { background: var(--me-bub); }
+  .msg .body { min-width: 0; max-width: 100%; }
+  .msg .bub {
+    padding: 10px 15px; border-radius: 4px 18px 18px 18px; position: relative;
+    background: var(--cl-bub); border: 1px solid var(--cl-line); box-shadow: var(--shadow);
+    word-wrap: break-word; overflow-wrap: break-word;
+  }
+  .msg.m { flex-direction: row-reverse; margin-left: auto; }
+  .msg.m .bub { background: var(--me-bub); color: var(--me-ink); border: none; border-radius: 18px 4px 18px 18px; }
+  .msg .when { font-size: 10.5px; color: var(--sub); margin-top: 4px; }
+  .msg.m .when { text-align: right; }
+  .bub .btns { position: absolute; top: 6px; right: 8px; display: flex; gap: 1px; }
+  .bub .btns button {
+    border: none; background: transparent; font-size: 12px; cursor: pointer;
+    opacity: 0; transition: opacity .15s; padding: 2px;
+  }
+  .bub:hover .btns button { opacity: .6; }
+  .bub .btns button:hover { opacity: 1; }
+  .bub .btns button.starred { opacity: .95; }
+
+  /* favourites */
+  #favBtn {
+    width: 100%; padding: 8px 12px; border-radius: 14px; margin-top: 2px;
+    border: 1.5px dashed var(--line); background: transparent; color: var(--accent-ink);
+    font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .15s;
+  }
+  #favBtn:hover { background: var(--accent-soft); border-style: solid; }
+  #favBtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .fav-card {
+    background: var(--card); border: 1px solid var(--cl-line); border-radius: 16px;
+    padding: 14px 16px 12px; margin: 0 0 14px; max-width: 860px; position: relative;
+    box-shadow: var(--shadow);
+  }
+  .fav-meta {
+    font-size: 11px; color: var(--sub); margin-top: 8px;
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+  .fav-meta .src {
+    background: var(--accent-soft); color: var(--accent-ink); padding: 1px 8px;
+    border-radius: 6px; max-width: 260px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fav-meta .src[data-s] { cursor: pointer; }
+  .fav-card .btns { position: absolute; top: 8px; right: 10px; display: flex; gap: 2px; }
+  .fav-card .btns button {
+    border: none; background: transparent; cursor: pointer; font-size: 12px;
+    opacity: .45; padding: 2px;
+  }
+  .fav-card .btns button:hover { opacity: 1; }
+
+  /* favourites: filter by project folder */
+  .fav-filter { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 16px; max-width: 860px; }
+  .fchip {
+    font: inherit; font-size: 11.5px; padding: 3px 11px; border-radius: 999px; cursor: pointer;
+    border: 1.5px solid var(--line); background: var(--card); color: var(--sub); transition: all .15s;
+  }
+  .fchip:hover { border-color: hsl(var(--fh, 24) 50% 55%); }
+  .fchip.on { border-color: hsl(var(--fh, 24) 50% 55%); background: hsl(var(--fh, 24) 65% 90%); color: hsl(var(--fh, 24) 45% 30%); font-weight: 600; }
+  :root[data-theme="dark"] .fchip.on { background: hsl(var(--fh, 24) 32% 26%); color: hsl(var(--fh, 24) 55% 78%); border-color: hsl(var(--fh, 24) 40% 45%); }
+  .fchip.all:hover { border-color: var(--accent); }
+  .fchip.all.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .fav-meta .ftag {
+    background: hsl(var(--fh, 24) 65% 91%); color: hsl(var(--fh, 24) 45% 34%);
+    padding: 1px 8px; border-radius: 6px; cursor: pointer; max-width: 180px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  :root[data-theme="dark"] .fav-meta .ftag { background: hsl(var(--fh, 24) 32% 25%); color: hsl(var(--fh, 24) 55% 76%); }
+
+  /* rendered markdown inside claude bubbles */
+  .bub p { margin: 0 0 .7em; }
+  .bub p:last-child { margin-bottom: 0; }
+  .bub h4 { font-size: 14.5px; margin: .8em 0 .4em; color: var(--accent-ink); }
+  .bub ul, .bub ol { margin: .2em 0 .7em; padding-left: 1.35em; }
+  .bub li { margin: .15em 0; }
+  .bub pre {
+    background: var(--code-bg); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 13px; overflow-x: auto; margin: .5em 0 .8em; font-size: 12.5px; line-height: 1.55;
+  }
+  .bub code { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .bub .ic { background: var(--code-bg); border-radius: 6px; padding: 1px 5px; font-size: .88em; }
+  .bub blockquote { border-left: 3px solid var(--accent); padding-left: 10px; color: var(--sub); margin: .4em 0 .7em; }
+  .bub hr { border: none; border-top: 1.5px dashed var(--line); margin: .8em 0; }
+  .bub a { color: var(--accent-ink); }
+  .bub mark { background: var(--mark); border-radius: 4px; padding: 0 2px; color: inherit; }
+  .msg.m .bub { white-space: pre-wrap; }
+
+  /* empty / welcome states */
+  .empty { height: 100%; display: grid; place-items: center; text-align: center; color: var(--sub); }
+  .empty .big { font-size: 52px; margin-bottom: 12px; }
+  .empty h2 { font-size: 17px; color: var(--ink); margin-bottom: 6px; }
+  .empty p { font-size: 13px; max-width: 340px; }
+  .empty code { background: var(--code-bg); padding: 2px 7px; border-radius: 8px; font-size: 12px; }
+
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--sub); }
+
+  /* ---------- mobile ---------- */
+  @media (max-width: 720px) {
+    #side { width: 100%; min-width: 0; border-right: none; }
+    #main { display: none; }
+    body.chat-open #side { display: none; }
+    body.chat-open #main { display: flex; }
+    #backBtn { display: block; }
+    #msgs { padding: 16px 12px 40px; }
+    .msg { max-width: 100%; }
+  }
+</style>
+
+<div id="app">
+  <aside id="side">
+    <div class="brand">
+      <div class="logo">📖</div>
+      <div>
+        <h1>Claude Diary</h1>
+        <p>my chats with Claude</p>
+      </div>
+      <div class="spacer"></div>
+      <button class="ghost-btn" id="themeBtn" title="toggle theme">🌙</button>
+    </div>
+    <div class="search-wrap">
+      <span class="icon">🔍</span>
+      <input id="q" placeholder="Search everything…  ( / )" autocomplete="off">
+      <button id="qclear" title="clear">✕</button>
+    </div>
+    <div class="filters">
+      <select id="proj"></select>
+      <div class="chips">
+        <button class="chip on" data-r="all">All</button>
+        <button class="chip" data-r="today">Today</button>
+        <button class="chip" data-r="7">7 days</button>
+        <button class="chip" data-r="30">30 days</button>
+      </div>
+      <button id="favBtn">⭐ Favourites</button>
+    </div>
+    <div id="list"></div>
+    <div id="stats"></div>
+  </aside>
+
+  <main id="main">
+    <header id="chatHead">
+      <div class="row">
+        <button class="ghost-btn" id="backBtn" title="back">←</button>
+        <div style="min-width:0">
+          <div id="chatTitle"></div>
+          <div id="chatMeta"></div>
+        </div>
+        <button id="resumePill" title="copy the command to resume this session"></button>
+        <button id="matchPill" title="jump to next match"></button>
+      </div>
+    </header>
+    <div id="msgs"></div>
+  </main>
+</div>
+
+<script src="data.js"></script>
+<script src="favs.js"></script>
+<script>
+(async function () {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const DATA = window.DIARY_DATA;
+  const state = { q: "", proj: "all", range: "all", active: null, matchIdx: -1 };
+  let FAVS = [], favMode = false, favProjSel = "all";
+  let STATUS = {}, statusStr = "";   // live per-session task status (server mode)
+  const HTTPMODE = location.protocol.startsWith("http");
+
+  /* ---------- theme ---------- */
+  const savedTheme = localStorage.getItem("diary-theme");
+  const sysDark = matchMedia("(prefers-color-scheme: dark)").matches;
+  setTheme(savedTheme || (sysDark ? "dark" : "light"));
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    $("#themeBtn").textContent = t === "dark" ? "☀️" : "🌙";
+    localStorage.setItem("diary-theme", t);
+  }
+  $("#themeBtn").onclick = () =>
+    setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+  /* ---------- no data yet ---------- */
+  if (!DATA || !DATA.sessions || !DATA.sessions.length) {
+    $("#msgs").innerHTML =
+      '<div class="empty"><div><div class="big">🫧</div><h2>No chats saved yet</h2>' +
+      '<p>Run <code>python3 extract.py</code> in the claude-diary folder, then refresh this page.</p></div></div>';
+    $("#main").style.display = "flex";
+    document.body.classList.add("chat-open");
+    return;
+  }
+
+  /* ---------- helpers ---------- */
+  const esc = (s) => s.replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const dt = (iso) => (iso ? new Date(iso) : null);
+  const fmtDay = (d) => d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const fmtTime = (d) => d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const fmtDate = (d) => d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  const SESS_BY_ID = new Map(DATA.sessions.map((s) => [s.id, s]));
+
+  /* one stable hue per project folder: hash the path, spread with the golden angle */
+  const hueCache = new Map();
+  function projHue(p) {
+    if (!hueCache.has(p)) {
+      let h = 0;
+      for (let i = 0; i < p.length; i++) h = ((h << 5) - h + p.charCodeAt(i)) >>> 0;
+      hueCache.set(p, Math.round(h * 137.508) % 360);
+    }
+    return hueCache.get(p);
+  }
+  /* which folder a favourite belongs to (stored on new favs, derived for old ones) */
+  const favProjOf = (f) => f.proj || (SESS_BY_ID.get(f.session || "") || {}).proj || "";
+
+  const BADGE = {
+    done: '<span class="badge done" title="Claude finished this task">✅ done</span>',
+    input: '<span class="badge input" title="Claude is waiting for your answer">✋ needs input</span>',
+    working: '<span class="badge work" title="Claude is working right now">⏳ working</span>',
+  };
+
+  /* ---------- mini markdown (claude bubbles) ---------- */
+  function md(src) {
+    const blocks = [];
+    let s = src.replace(/```\w*\n?([\s\S]*?)```/g, (_, code) => {
+      blocks.push("<pre><code>" + esc(code.replace(/\n$/, "")) + "</code></pre>");
+      return " B" + (blocks.length - 1) + " ";
+    });
+    s = esc(s);
+    const inls = [];
+    s = s.replace(/`([^`\n]+)`/g, (_, c) => {
+      inls.push('<code class="ic">' + c + "</code>");
+      return " I" + (inls.length - 1) + " ";
+    });
+    s = s
+      .replace(/^#{1,6}\s+(.+)$/gm, "<h4>$1</h4>")
+      .replace(/\*\*([^*\n][^*]*?)\*\*/g, "<b>$1</b>")
+      .replace(/(^|[\s(（])\*([^*\n]+)\*(?=[\s).,!?:;）]|$)/g, "$1<i>$2</i>")
+      .replace(/~~([^~\n]+)~~/g, "<s>$1</s>")
+      .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/(^|[\s(（])(https?:\/\/[^\s<)）]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+      .replace(/^\s*(?:---+|[─—═]{4,}.*)\s*$/gm, "<hr>")
+      .replace(/^&gt;\s?(.*)$/gm, "<blockquote>$1</blockquote>");
+    // lists
+    const out = [];
+    let mode = null;
+    for (const ln of s.split("\n")) {
+      const ul = ln.match(/^\s*[-*•]\s+(.*)/);
+      const ol = ln.match(/^\s*\d+[.)]\s+(.*)/);
+      const item = ul ? "ul" : ol ? "ol" : null;
+      if (item !== mode && mode) { out.push("</" + mode + ">"); mode = null; }
+      if (item && !mode) { out.push("<" + item + ">"); mode = item; }
+      out.push(item ? "<li>" + (ul ? ul[1] : ol[1]) + "</li>" : ln);
+    }
+    if (mode) out.push("</" + mode + ">");
+    s = out.join("\n");
+    // paragraphs
+    s = s.split(/\n{2,}/).map((chunk) => {
+      const t = chunk.trim();
+      if (!t) return "";
+      if (/^(<h4|<ul|<ol|<pre|<blockquote|<hr| B)/.test(t)) return t;
+      return "<p>" + t.replace(/\n/g, "<br>") + "</p>";
+    }).join("\n");
+    s = s.replace(/ I(\d+) /g, (_, i) => inls[+i]);
+    s = s.replace(/ B(\d+) /g, (_, i) => blocks[+i]);
+    return s;
+  }
+
+  /* ---------- filtering ---------- */
+  function inRange(sess) {
+    if (state.range === "all") return true;
+    const end = dt(sess.end); if (!end) return false;
+    const now = new Date();
+    if (state.range === "today") return end.toDateString() === now.toDateString();
+    return (now - end) / 864e5 <= +state.range;
+  }
+  function matches(sess, q) {
+    if (!q) return true;
+    if (sess.title.toLowerCase().includes(q) || sess.proj.toLowerCase().includes(q)) return true;
+    return sess.messages.some((m) => m.t.toLowerCase().includes(q));
+  }
+  function visible() {
+    const q = state.q.trim().toLowerCase();
+    return DATA.sessions.filter((s) =>
+      (state.proj === "all" || s.proj === state.proj) && inRange(s) && matches(s, q));
+  }
+
+  /* ---------- sidebar ---------- */
+  function projOptions() {
+    const counts = {};
+    DATA.sessions.forEach((s) => (counts[s.proj] = (counts[s.proj] || 0) + 1));
+    const opts = Object.entries(counts).sort((a, b) => b[1] - a[1])
+      .map(([p, n]) => `<option value="${esc(p)}">${esc(p)} (${n})</option>`);
+    $("#proj").innerHTML = `<option value="all">📁 All projects (${DATA.sessions.length})</option>` + opts.join("");
+  }
+
+  function snippet(sess, q) {
+    if (q) {
+      const m = sess.messages.find((m) => m.t.toLowerCase().includes(q));
+      if (m) {
+        const i = m.t.toLowerCase().indexOf(q);
+        return "…" + m.t.slice(Math.max(0, i - 24), i + 56).replace(/\s+/g, " ") + "…";
+      }
+    }
+    const last = sess.messages[sess.messages.length - 1];
+    return last.t.replace(/[`#*>\n]/g, " ").replace(/\s+/g, " ").slice(0, 84);
+  }
+
+  function renderList() {
+    const q = state.q.trim().toLowerCase();
+    const sessions = visible();
+    let html = "", lastMonth = "";
+    for (const s of sessions) {
+      const end = dt(s.end);
+      const month = end ? end.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "Undated";
+      if (month !== lastMonth) { html += `<div class="month">${month}</div>`; lastMonth = month; }
+      const projShort = s.proj.split("/").pop() || s.proj;
+      const badge = BADGE[STATUS[s.id]] || "";
+      html += `<div class="sess${s.id === state.active ? " on" : ""}" data-id="${esc(s.id)}" style="--fh:${projHue(s.proj)}">
+        <div class="t">${hlText(esc(s.title), q)}</div>
+        <div class="m"><span>${end ? fmtDate(end) : ""}</span><span>·</span><span>💬 ${s.messages.length}</span><span class="proj" title="${esc(s.proj)}">${esc(projShort)}</span>${badge}</div>
+        <div class="p">${hlText(esc(snippet(s, q)), q)}</div>
+      </div>`;
+    }
+    $("#list").innerHTML = html ||
+      '<div style="text-align:center;color:var(--sub);padding:40px 10px;font-size:13px">🍃 nothing matches</div>';
+    const nMsg = DATA.sessions.reduce((a, s) => a + s.messages.length, 0);
+    $("#stats").textContent = `📖 ${DATA.sessions.length} chats · ${nMsg} messages`;
+    document.querySelectorAll(".sess").forEach((el) =>
+      (el.onclick = () => openSession(el.dataset.id)));
+  }
+  function hlText(escaped, q) {
+    if (!q || q.length < 2) return escaped;
+    const re = new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi");
+    return escaped.replace(re, "<mark>$1</mark>");
+  }
+
+  /* ---------- chat pane ---------- */
+  function openSession(id, scrollTop = true) {
+    favMode = false; $("#favBtn").classList.remove("on");
+    state.active = id; state.matchIdx = -1;
+    localStorage.setItem("diary-last", id);
+    const s = DATA.sessions.find((x) => x.id === id);
+    if (!s) return;
+    document.body.classList.add("chat-open");
+    $("#chatHead").classList.add("show");
+    $("#chatTitle").textContent = s.title;
+    const a = dt(s.start), b = dt(s.end);
+    $("#chatMeta").textContent =
+      `${s.proj}  ·  ${a ? fmtDate(a) + " " + fmtTime(a) : ""}${b && a && b - a > 60e3 ? " → " + fmtTime(b) : ""}  ·  ${s.messages.length} messages`;
+    const rp = $("#resumePill"), cmd = resumeCommand(s);
+    rp.style.display = "block";
+    rp.textContent = "▶ resume · " + s.id.slice(0, 8);
+    rp.title = cmd + "   (click to copy)";
+    rp.onclick = () => copyText(cmd, rp);
+
+    let html = "", lastDay = "";
+    s.messages.forEach((m, i) => {
+      const d = dt(m.ts);
+      const day = d ? d.toDateString() : "";
+      if (day && day !== lastDay) { html += `<div class="day"><span>${fmtDay(d)}</span></div>`; lastDay = day; }
+      const body = m.r === "c" ? md(m.t) : esc(m.t);
+      const faved = !!favByText(m.t);
+      html += `<div class="msg ${m.r}">
+        <div class="ava">${m.r === "c" ? "✳️" : "🐥"}</div>
+        <div class="body"><div class="bub">${body}<div class="btns"><button class="star${faved ? " starred" : ""}" data-i="${i}" title="favourite">${faved ? "⭐" : "☆"}</button><button class="copy" data-i="${i}" title="copy">📋</button></div></div>
+        <div class="when">${d ? fmtTime(d) : ""}</div></div>
+      </div>`;
+    });
+    $("#msgs").innerHTML = html;
+    document.querySelectorAll(".copy").forEach((btn) => (btn.onclick = (e) => {
+      e.stopPropagation();
+      copyText(s.messages[+btn.dataset.i].t, btn);
+    }));
+    document.querySelectorAll(".star").forEach((btn) => (btn.onclick = (e) => {
+      e.stopPropagation();
+      toggleFav(s.messages[+btn.dataset.i].t, { session: s.id, title: s.title, proj: s.proj });
+    }));
+    applyHighlight();
+    renderList();
+    if (scrollTop) $("#msgs").scrollTop = 0;
+  }
+
+  /* shell command that reopens this session: tilde must stay outside the
+     quotes (cd "~/x" does not expand), so split it off before quoting */
+  function resumeCommand(s) {
+    const p = s.proj || "";
+    let cd = "";
+    if (p.startsWith("~/")) cd = 'cd ~/"' + p.slice(2) + '" && ';
+    else if (p && p !== "unknown") cd = 'cd "' + p + '" && ';
+    return cd + "claude --resume " + s.id;
+  }
+
+  function copyText(text, btn) {
+    const orig = btn.textContent;
+    const done = () => { btn.textContent = "✅"; setTimeout(() => (btn.textContent = orig), 900); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => fallback());
+    } else fallback();
+    function fallback() {
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      ta.remove();
+    }
+  }
+
+  /* ---------- favourites ---------- */
+  const localFavs = () => { try { return JSON.parse(localStorage.getItem("diary-favs") || "[]"); } catch (e) { return []; } };
+  const setLocalFavs = (a) => localStorage.setItem("diary-favs", JSON.stringify(a));
+  const api = async (p, body) => (await fetch(p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  function allFavs() {
+    const seen = new Set(), out = [];
+    for (const f of [...FAVS, ...localFavs()]) if (f && f.id && !seen.has(f.id)) { seen.add(f.id); out.push(f); }
+    return out.sort((a, b) => (b.ts || "").localeCompare(a.ts || ""));
+  }
+  const favByText = (t) => allFavs().find((f) => f.text === t);
+  function localHash(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return "loc" + h.toString(16); }
+
+  async function loadFavs() {
+    if (HTTPMODE) {
+      try {
+        FAVS = await (await fetch("/api/favs")).json();
+        const loc = localFavs();               // migrate offline-starred items to the server
+        if (loc.length) {
+          for (const f of loc) await api("/api/fav", { text: f.text, session: f.session, title: f.title, proj: f.proj, origin: f.origin || "viewer" });
+          setLocalFavs([]);
+          FAVS = await (await fetch("/api/favs")).json();
+        }
+      } catch (e) { FAVS = window.DIARY_FAVS || []; }
+    } else FAVS = window.DIARY_FAVS || [];
+    updateFavBtn();
+  }
+  function updateFavBtn() {
+    const n = allFavs().length;
+    $("#favBtn").textContent = n ? `⭐ Favourites · ${n}` : "⭐ Favourites";
+  }
+  async function toggleFav(text, ctx) {
+    const ex = favByText(text);
+    const localToggle = () => {
+      let loc = localFavs();
+      if (ex) { loc = loc.filter((f) => f.id !== ex.id); FAVS = FAVS.filter((f) => f.id !== ex.id); }
+      else loc.push({ id: localHash(text), text, ts: new Date().toISOString(), origin: "viewer", ...ctx });
+      setLocalFavs(loc);
+    };
+    if (HTTPMODE) {
+      try {
+        const res = ex ? await api("/api/unfav", { id: ex.id }) : await api("/api/fav", { text, origin: "viewer", ...ctx });
+        FAVS = res.favs || FAVS;
+      } catch (e) { localToggle(); }
+    } else localToggle();
+    updateFavBtn();
+    if (favMode) renderFavs();
+    else if (state.active) openSession(state.active, false);
+  }
+
+  function renderFavs() {
+    favMode = true; state.active = null; state.matchIdx = -1;
+    document.body.classList.add("chat-open");
+    $("#favBtn").classList.add("on");
+    $("#chatHead").classList.add("show");
+    $("#chatTitle").textContent = "⭐ Favourites";
+    $("#matchPill").style.display = "none";
+    $("#resumePill").style.display = "none";
+    const q = state.q.trim().toLowerCase();
+    const favs = allFavs().filter((f) => !q || f.text.toLowerCase().includes(q) || (f.title || "").toLowerCase().includes(q));
+    if (!favs.length) {
+      $("#chatMeta").textContent = "0 saved · from /ccdiary and ☆ taps";
+      $("#msgs").innerHTML =
+        '<div class="empty"><div><div class="big">⭐</div><h2>No favourites yet</h2>' +
+        '<p>While chatting, type <code>/ccdiary the text to keep</code> — or tap ☆ on any message here.</p></div></div>';
+      renderList(); return;
+    }
+    // group by project folder for the filter chips ("" = old favs with no folder)
+    const groups = {};
+    favs.forEach((f) => { const p = favProjOf(f); groups[p] = (groups[p] || 0) + 1; });
+    if (favProjSel !== "all" && !groups[favProjSel]) favProjSel = "all";
+    const shown = favProjSel === "all" ? favs : favs.filter((f) => favProjOf(f) === favProjSel);
+    $("#chatMeta").textContent =
+      `${shown.length}${favProjSel === "all" ? "" : " of " + favs.length} saved · from /ccdiary and ☆ taps`;
+    const chips = Object.keys(groups).length > 1 || favProjSel !== "all"
+      ? `<div class="fav-filter"><button class="fchip all${favProjSel === "all" ? " on" : ""}" data-p="all">All · ${favs.length}</button>` +
+        Object.entries(groups).sort((a, b) => b[1] - a[1]).map(([p, n]) =>
+          `<button class="fchip${favProjSel === p ? " on" : ""}" data-p="${esc(p)}" style="--fh:${projHue(p || "unfiled")}" title="${esc(p || "no folder recorded")}">${esc(p ? (p.split("/").pop() || p) : "⌨️ unfiled")} · ${n}</button>`).join("") +
+        `</div>`
+      : "";
+    $("#msgs").innerHTML = chips + shown.map((f) => {
+      const d = dt(f.ts);
+      const sess = SESS_BY_ID.get(f.session || "");
+      const title = f.title || (sess ? sess.title : "");
+      const src = title
+        ? `<span class="src" data-s="${esc(f.session || "")}" title="open this chat">${esc(title)}</span>`
+        : '<span class="src">⌨️ /ccdiary</span>';
+      const p = favProjOf(f);
+      const ptag = p
+        ? `<span class="ftag" data-p="${esc(p)}" style="--fh:${projHue(p)}" title="show only ${esc(p)}">${esc(p.split("/").pop() || p)}</span>`
+        : "";
+      return `<div class="fav-card">${md(f.text)}
+        <div class="fav-meta"><span>${d ? fmtDate(d) + " " + fmtTime(d) : ""}</span>${src}${ptag}</div>
+        <div class="btns"><button class="cp" data-id="${f.id}" title="copy">📋</button><button class="rm" data-id="${f.id}" title="remove">✕</button></div>
+      </div>`;
+    }).join("");
+    document.querySelectorAll(".fchip, .fav-meta .ftag").forEach((b) =>
+      (b.onclick = () => { favProjSel = b.dataset.p; renderFavs(); }));
+    document.querySelectorAll(".fav-card .rm").forEach((b) => (b.onclick = () => {
+      const f = allFavs().find((x) => x.id === b.dataset.id);
+      if (f) toggleFav(f.text, {});
+    }));
+    document.querySelectorAll(".fav-card .cp").forEach((b) => (b.onclick = () => {
+      const f = allFavs().find((x) => x.id === b.dataset.id);
+      if (f) copyText(f.text, b);
+    }));
+    document.querySelectorAll('.fav-meta .src[data-s]').forEach((s) => {
+      if (s.dataset.s) s.onclick = () => { const sess = DATA.sessions.find((x) => x.id === s.dataset.s); if (sess) openSession(sess.id); };
+    });
+    renderList();
+    $("#msgs").scrollTop = 0;
+  }
+
+  /* ---------- live task status (server mode only) ---------- */
+  async function pollStatus() {
+    if (!HTTPMODE || document.hidden) return;
+    let next = {};
+    try { next = await (await fetch("/api/status")).json(); } catch (e) { /* old server / offline */ }
+    const str = JSON.stringify(next);
+    if (str === statusStr) return;      // nothing changed: don't re-render
+    statusStr = str; STATUS = next;
+    renderList();
+  }
+
+  /* highlight query inside opened chat + match jumping */
+  function applyHighlight() {
+    const q = state.q.trim();
+    const pill = $("#matchPill");
+    if (!q || q.length < 2) { pill.style.display = "none"; return; }
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    const walker = document.createTreeWalker($("#msgs"), NodeFilter.SHOW_TEXT);
+    const hits = [];
+    let node;
+    while ((node = walker.nextNode())) if (re.test(node.nodeValue)) hits.push(node);
+    for (const n of hits) {
+      const span = document.createElement("span");
+      span.innerHTML = n.nodeValue.replace(re, (m) => "<mark>" + esc(m) + "</mark>");
+      n.replaceWith(span);
+    }
+    const marks = document.querySelectorAll("#msgs mark");
+    if (marks.length) {
+      pill.style.display = "block";
+      pill.textContent = `${marks.length} match${marks.length > 1 ? "es" : ""} ↓`;
+      pill.onclick = () => {
+        state.matchIdx = (state.matchIdx + 1) % marks.length;
+        marks[state.matchIdx].scrollIntoView({ block: "center" });
+      };
+    } else pill.style.display = "none";
+  }
+
+  /* ---------- events ---------- */
+  let debounce;
+  $("#q").addEventListener("input", (e) => {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => {
+      state.q = e.target.value;
+      $("#qclear").style.display = state.q ? "block" : "none";
+      if (favMode) { renderFavs(); return; }
+      renderList();
+      if (state.active) openSession(state.active, false);
+    }, 160);
+  });
+  $("#favBtn").onclick = () => (favMode ? (document.body.classList.add("chat-open"), renderFavs()) : renderFavs());
+  $("#qclear").onclick = () => { $("#q").value = ""; $("#q").dispatchEvent(new Event("input")); };
+  $("#proj").onchange = (e) => { state.proj = e.target.value; renderList(); };
+  document.querySelectorAll(".chip").forEach((c) => (c.onclick = () => {
+    document.querySelectorAll(".chip").forEach((x) => x.classList.remove("on"));
+    c.classList.add("on"); state.range = c.dataset.r; renderList();
+  }));
+  $("#backBtn").onclick = () => document.body.classList.remove("chat-open");
+  addEventListener("keydown", (e) => {
+    if (e.key === "/" && document.activeElement !== $("#q")) { e.preventDefault(); $("#q").focus(); }
+    if (e.key === "Escape") { $("#q").blur(); if ($("#q").value) $("#qclear").onclick(); }
+  });
+
+  /* ---------- boot ---------- */
+  projOptions();
+  await loadFavs();
+  renderList();
+  pollStatus();
+  setInterval(pollStatus, 15000);
+  document.addEventListener("visibilitychange", pollStatus);
+  const last = localStorage.getItem("diary-last");
+  const first = DATA.sessions.find((s) => s.id === last) || DATA.sessions[0];
+  if (innerWidth > 720 && first) openSession(first.id);
+  else $("#msgs").innerHTML =
+    '<div class="empty"><div><div class="big">🌱</div><h2>Pick a chat</h2><p>Choose a conversation from the list to read it here.</p></div></div>';
+})();
+</script>
