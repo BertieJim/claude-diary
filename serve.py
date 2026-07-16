@@ -3,14 +3,16 @@
 """
 Claude Diary — tiny local server for the H5 viewer. No dependencies.
 
-Serves viewer/ plus a favourites API, bound to 127.0.0.1 only.
+Serves viewer/ plus a favourites API.
 
   serve.py --ensure     start the server if not already running, print the diary URL
   serve.py --daemon N   (internal) run the server on port N
+  DIARY_BIND=0.0.0.0 serve.py --daemon N   (remote mode, listen on all interfaces)
 """
 
 import http.client
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -25,6 +27,7 @@ import favourite  # noqa: E402
 PORTS = [8489, 8490, 8491]
 PY = "/usr/bin/python3"
 PROJECTS = Path.home() / ".claude" / "projects"
+BIND_ADDR = os.environ.get("DIARY_BIND", "127.0.0.1")  # remote deploy sets to 0.0.0.0
 
 # tool calls that mean Claude has stopped and is waiting for the human
 INPUT_TOOLS = {"AskUserQuestion", "ExitPlanMode"}
@@ -149,10 +152,10 @@ def ping(port):
         return False
 
 
-def port_free(port):
+def port_free(port, addr="127.0.0.1"):
     with socket.socket() as s:
         try:
-            s.bind(("127.0.0.1", port))
+            s.bind((addr, port))
             return True
         except OSError:
             return False
@@ -163,7 +166,7 @@ def ensure():
         if ping(p):
             return f"http://127.0.0.1:{p}/"
     for p in PORTS:
-        if port_free(p):
+        if port_free(p, BIND_ADDR):
             subprocess.Popen([PY, str(BASE / "serve.py"), "--daemon", str(p)],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
@@ -178,6 +181,6 @@ def ensure():
 if __name__ == "__main__":
     if "--daemon" in sys.argv:
         port = int(sys.argv[sys.argv.index("--daemon") + 1])
-        ThreadingHTTPServer(("127.0.0.1", port), DiaryHandler).serve_forever()
+        ThreadingHTTPServer((BIND_ADDR, port), DiaryHandler).serve_forever()
     else:
         print(ensure())
