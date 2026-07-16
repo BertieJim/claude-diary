@@ -1,63 +1,57 @@
 #!/bin/bash
-# Deploy Claude Diary to Japanese server
+# Deploy Claude Diary to the JP server → https://studyhuyu.com/diary/ (basic-auth)
+#
+# Architecture on the server:
+#   - systemd unit `claude-diary` runs serve.py as user cc, bound to 172.18.0.1:8489
+#     (the docker bridge IP — reachable only by the gateway containers + the host,
+#     never from the internet; ufw additionally scopes 8489 to 172.18.0.0/16)
+#   - the gateway nginx (/home/cc/gateway) proxies /diary/ → 172.18.0.1:8489
+#     behind HTTP basic auth (credentials in gateway/diary.htpasswd)
+#
+# Sync is ONE-WAY (Mac → server): ⭐ favourites starred remotely are overwritten
+# on the next deploy.
 
 set -e
 
-SERVER="huyu-jp"
+SERVER="huyu-jp"                      # ssh alias in ~/.ssh/config
 REMOTE_PATH="/home/cc/claude-diary"
 LOCAL_PATH="$(cd "$(dirname "$0")" && pwd)"
 
-echo "🚀 Deploying Claude Diary to JP server..."
+echo "🚀 Deploying Claude Diary to the JP server…"
 
-# 1. Create remote directory if needed
-ssh "$SERVER" "mkdir -p $REMOTE_PATH"
+# 0. Refresh the diary from local transcripts first
+python3 "$LOCAL_PATH/extract.py" --quiet || true
 
-# 2. Sync the diary (exclude large cache files and .git)
-rsync -avz --delete \
+# 1. Sync files (state.json and the .app are local-only)
+rsync -az --delete --delete-excluded \
   --exclude='.git' \
   --exclude='.DS_Store' \
   --exclude='__pycache__' \
   --exclude='*.pyc' \
-  "$LOCAL_PATH/" \
-  "$SERVER:$REMOTE_PATH/"
+  --exclude='Claude Diary.app' \
+  --exclude='state.json' \
+  "$LOCAL_PATH/" "$SERVER:$REMOTE_PATH/"
 
-echo "✅ Files synced"
-
-# 3. Set up systemd service on remote server
-ssh "$SERVER" << 'REMOTE_SCRIPT'
-DIARY_PATH="/home/cc/claude-diary"
-
-# Create systemd service
-sudo tee /etc/systemd/system/claude-diary.service > /dev/null << 'SERVICE'
+# 2. (Re)install the systemd unit — idempotent — and restart
+ssh "$SERVER" 'sudo tee /etc/systemd/system/claude-diary.service > /dev/null << "UNIT"
 [Unit]
-Description=Claude Diary Remote Server
-After=network.target
+Description=Claude Diary viewer (proxied at https://studyhuyu.com/diary/)
+# Binds the docker bridge IP, so the bridge must exist first
+After=network.target docker.service
+Wants=docker.service
 
 [Service]
 Type=simple
 User=cc
 WorkingDirectory=/home/cc/claude-diary
-Environment="DIARY_BIND=0.0.0.0"
+Environment="DIARY_BIND=172.18.0.1"
 ExecStart=/usr/bin/python3 /home/cc/claude-diary/serve.py --daemon 8489
 Restart=always
-RestartSec=10
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
-SERVICE
+UNIT
+sudo systemctl daemon-reload && sudo systemctl enable --quiet claude-diary && sudo systemctl restart claude-diary'
 
-# Reload and start service
-sudo systemctl daemon-reload
-sudo systemctl enable claude-diary
-sudo systemctl restart claude-diary
-
-echo "✅ Systemd service configured and started"
-REMOTE_SCRIPT
-
-echo ""
-echo "✅ Deployment complete!"
-echo "📖 Claude Diary is running at: http://102.134.49.185:8489"
-echo ""
-echo "Next steps:"
-echo "1. Set up nginx reverse proxy with HTTPS"
-echo "2. Access via: https://diary.studyhuyu.com (or similar)"
+echo "✅ Deployed — https://studyhuyu.com/diary/"

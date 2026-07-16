@@ -596,12 +596,12 @@
   async function loadFavs() {
     if (HTTPMODE) {
       try {
-        FAVS = await (await fetch("/api/favs")).json();
+        FAVS = await (await fetch("api/favs")).json();
         const loc = localFavs();               // migrate offline-starred items to the server
         if (loc.length) {
-          for (const f of loc) await api("/api/fav", { text: f.text, session: f.session, title: f.title, proj: f.proj, origin: f.origin || "viewer" });
+          for (const f of loc) await api("api/fav", { text: f.text, session: f.session, title: f.title, proj: f.proj, origin: f.origin || "viewer" });
           setLocalFavs([]);
-          FAVS = await (await fetch("/api/favs")).json();
+          FAVS = await (await fetch("api/favs")).json();
         }
       } catch (e) { FAVS = window.DIARY_FAVS || []; }
     } else FAVS = window.DIARY_FAVS || [];
@@ -621,7 +621,7 @@
     };
     if (HTTPMODE) {
       try {
-        const res = ex ? await api("/api/unfav", { id: ex.id }) : await api("/api/fav", { text, origin: "viewer", ...ctx });
+        const res = ex ? await api("api/unfav", { id: ex.id }) : await api("api/fav", { text, origin: "viewer", ...ctx });
         FAVS = res.favs || FAVS;
       } catch (e) { localToggle(); }
     } else localToggle();
@@ -698,7 +698,7 @@
   async function pollStatus() {
     if (!HTTPMODE || document.hidden) return;
     let next = {};
-    try { next = await (await fetch("/api/status")).json(); } catch (e) { /* old server / offline */ }
+    try { next = await (await fetch("api/status")).json(); } catch (e) { /* old server / offline */ }
     const str = JSON.stringify(next);
     if (str === statusStr) return;      // nothing changed: don't re-render
     statusStr = str; STATUS = next;
