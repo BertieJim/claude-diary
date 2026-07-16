@@ -6,6 +6,14 @@ It mechanically parses the transcript files Claude Code already writes to
 (no thinking chains, no tool calls, no tool results, no system noise), and stores it forever
 — even after Claude Code auto-deletes old transcripts (default: 30 days).
 
+## 🖥 Local servers
+
+Sessions that brought up a local server remember the address. Any `127.0.0.1:8088`,
+`localhost:5173` or LAN address seen in the session — including in terminal output that
+never reaches the diary text — becomes a **clickable pill in the chat header**, a `🖥 :8088`
+tag on the session card, and a `Servers :` line in the `.txt` file. Search finds them too,
+so typing `8088` pulls up the chat that ran it.
+
 ## Install on another Mac
 
 1. Copy this whole folder over (AirDrop / USB / iCloud) — anywhere you like.
@@ -57,6 +65,7 @@ Copying the folder brings your diary history with it, and the two machines' diar
 python3 extract.py            # refresh manually, prints a summary
 python3 extract.py --quiet    # silent (what the hook runs)
 python3 extract.py --rebuild  # full re-parse (after changing filters)
+                              # keeps sessions whose transcripts are already pruned
 ```
 
 ## Viewer tips

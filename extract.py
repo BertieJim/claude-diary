@@ -6,6 +6,7 @@ Claude Diary — mechanical extractor. Zero tokens, zero AI.
 Parses the JSONL session transcripts Claude Code already writes to
 ~/.claude/projects/, keeps only what YOU typed and what CLAUDE said to you
 (no thinking chains, no tool calls, no tool results, no system noise),
+notes any local server address the session brought up (127.0.0.1:8088 …),
 and saves:
 
   diary/<project>/<date>_<session title>_<id>.txt   — pure-text diary files
@@ -33,6 +34,7 @@ DIARY = BASE / "diary"
 VIEWER = BASE / "viewer"
 DATA_JS = VIEWER / "data.js"
 STATE_PATH = BASE / "state.json"
+STATE_VERSION = 2  # bump when parsing changes: live transcripts are re-parsed once
 
 SYS_REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 
@@ -44,6 +46,26 @@ NOISE_PREFIXES = ("Caveat:", "[Request interrupted", "<bash-input>", "<bash-stdo
                   "/ccdiary")  # favourite captures live in favourites.json instead
 HUMAN_SOURCES = ("typed", "queued", "suggestion_accepted")
 SLASH_CMD = re.compile(r"^/[A-Za-z0-9_:-]+(\s+\S.*)?$")  # "/usage", "/model sonnet" …
+
+# local server addresses (127.0.0.1:8088, http://localhost:5173/, LAN IPs …).
+# Scanned over the whole raw transcript line — the address usually shows up in
+# terminal output, which never reaches the diary text itself.
+LOCAL_HOST = (r"localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|"
+              r"192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|"
+              r"172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}")
+SERVER_RE = re.compile(r"(?<![\w.])(?:https?://)?(" + LOCAL_HOST + r"):(\d{1,5})(?![\w.])", re.I)
+MAX_SERVERS = 12  # per session, most recently seen first
+
+
+def scan_servers(raw, ts, found):
+    """Collect 'host:port' local addresses out of one raw transcript line."""
+    for host, port in SERVER_RE.findall(raw):
+        if not 1 <= int(port) <= 65535:
+            continue
+        addr = f"{host.lower()}:{int(port)}"
+        hit = found.setdefault(addr, {"a": addr, "ts": ts, "n": 0})
+        hit["n"] += 1
+        hit["ts"] = ts or hit["ts"]
 
 
 def to_local(ts):
@@ -97,9 +119,10 @@ def clean_user_text(text):
 
 
 def parse_file(path):
-    """One transcript -> {id, title, cwd, start, end, messages} or None."""
+    """One transcript -> {id, title, cwd, start, end, messages, servers} or None."""
     messages, title, sid, cwd = [], None, None, None
     first_ts = last_ts = None
+    servers = {}
     with open(path, encoding="utf-8", errors="replace") as f:
         for raw in f:
             raw = raw.strip()
@@ -109,6 +132,7 @@ def parse_file(path):
                 line = json.loads(raw)
             except Exception:
                 continue
+            scan_servers(raw, line.get("timestamp"), servers)
             ltype = line.get("type")
             if ltype == "ai-title":
                 title = line.get("aiTitle") or title
@@ -153,8 +177,10 @@ def parse_file(path):
     if not title:
         first_me = next((m for m in merged if m["r"] == "m"), merged[0])
         title = re.sub(r"\s+", " ", first_me["t"]).strip()[:60]
+    srv = sorted(servers.values(), key=lambda s: s.get("ts") or "", reverse=True)
     return {"id": sid or path.stem, "title": title, "cwd": cwd or "",
-            "start": first_ts, "end": last_ts, "messages": merged}
+            "start": first_ts, "end": last_ts, "messages": merged,
+            "servers": srv[:MAX_SERVERS]}
 
 
 def slugify(title, limit=48):
@@ -187,9 +213,10 @@ def write_txt(session, project_dir_name, state_entry):
         f"  Project : {pretty_project(session['cwd'])}",
         f"  Session : {session['id'][:8]} · {to_local(session['start'])} → {to_local(session['end'])}",
         f"  Resume  : claude --resume {session['id']}",
-        "═" * 62,
-        "",
     ]
+    if session.get("servers"):
+        lines.append("  Servers : " + " · ".join("http://" + s["a"] for s in session["servers"]))
+    lines += ["═" * 62, ""]
     for m in session["messages"]:
         who = "ME" if m["r"] == "m" else "CLAUDE"
         lines.append(f"[{to_local(m.get('ts'))}] {who}")
@@ -204,11 +231,15 @@ def main():
     rebuild = "--rebuild" in sys.argv[1:]  # re-parse everything (after filter changes)
     try:
         state = json.loads(STATE_PATH.read_text())
-        if rebuild or not isinstance(state.get("files"), dict):
+        if not isinstance(state.get("files"), dict):
             raise ValueError
     except Exception:
         state = {"files": {}}
     files = state["files"]
+    # A re-parse re-reads every transcript still on disk, but never drops cached
+    # entries: transcripts Claude Code has already pruned exist nowhere else.
+    reparse = rebuild or state.get("v") != STATE_VERSION
+    state["v"] = STATE_VERSION
 
     seen, parsed_new = set(), 0
     if PROJECTS.is_dir():
@@ -219,7 +250,8 @@ def main():
             seen.add(rel)
             st = path.stat()
             entry = files.get(rel)
-            if entry and entry.get("mtime") == st.st_mtime and entry.get("size") == st.st_size:
+            if (entry and not reparse
+                    and entry.get("mtime") == st.st_mtime and entry.get("size") == st.st_size):
                 continue  # unchanged -> cached
             session = parse_file(path)
             entry = files.setdefault(rel, {})
@@ -250,6 +282,7 @@ def main():
         "sessions": [{
             "id": s["id"], "title": s["title"], "proj": pretty_project(s["cwd"]),
             "start": s["start"], "end": s["end"], "messages": s["messages"],
+            "servers": s.get("servers") or [],
         } for s in sessions],
     }
     tmp = DATA_JS.with_suffix(".js.tmp")
