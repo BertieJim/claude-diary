@@ -80,6 +80,15 @@ python3 extract.py --rebuild  # full re-parse (after changing filters)
 - 🌙/☀️ toggles the theme (remembered)
 - Want your own colors? Edit the `:root { … }` palette at the top of `viewer/index.html`
 
+## 🌏 Remote viewer
+
+The diary is mirrored to `https://studyhuyu.com/diary/` (basic-auth; credentials in
+`huyu_share/DEPLOYMENT.md`). A launchd agent (`com.claude-diary.sync`, log:
+`~/Library/Logs/claude-diary-sync.log`) pushes it **hourly** via `deploy.sh --sync-only`;
+run `bash deploy.sh` for a full deploy (also reinstalls the server unit). Sync is
+one-way Mac → server, so ⭐ favourites starred in the remote viewer don't survive
+the next sync.
+
 ## Moved this folder?
 
 Just re-run `bash install.sh` — it rebuilds the app and points the hook at the new location.

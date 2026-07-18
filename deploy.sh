@@ -10,6 +10,10 @@
 #
 # Sync is ONE-WAY (Mac → server): ⭐ favourites starred remotely are overwritten
 # on the next deploy.
+#
+#   deploy.sh              full deploy: sync + (re)install systemd unit + restart
+#   deploy.sh --sync-only  refresh + rsync only (what the hourly launchd job runs;
+#                          the server reads files from disk, no restart needed)
 
 set -e
 
@@ -17,7 +21,7 @@ SERVER="huyu-jp"                      # ssh alias in ~/.ssh/config
 REMOTE_PATH="/home/cc/claude-diary"
 LOCAL_PATH="$(cd "$(dirname "$0")" && pwd)"
 
-echo "🚀 Deploying Claude Diary to the JP server…"
+[ "$1" = "--sync-only" ] || echo "🚀 Deploying Claude Diary to the JP server…"
 
 # 0. Refresh the diary from local transcripts first
 python3 "$LOCAL_PATH/extract.py" --quiet || true
@@ -31,6 +35,11 @@ rsync -az --delete --delete-excluded \
   --exclude='Claude Diary.app' \
   --exclude='state.json' \
   "$LOCAL_PATH/" "$SERVER:$REMOTE_PATH/"
+
+if [ "$1" = "--sync-only" ]; then
+    echo "[$(date '+%F %T')] synced"
+    exit 0
+fi
 
 # 2. (Re)install the systemd unit — idempotent — and restart
 ssh "$SERVER" 'sudo tee /etc/systemd/system/claude-diary.service > /dev/null << "UNIT"
